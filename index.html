@@ -110,7 +110,12 @@
       </div>
       <button type="button" class="btn-primary" id="btn-return" onclick="processRental('return')" disabled>返却を確定する</button>
     </div>
-
+    <div id="extend-controls" style="display:none; margin-top:14px; border-top:1px dashed #ccc; padding-top:10px;">
+      <label>返却期限の延長申請（新しい返却予定日）</label>
+      <input type="date" id="extDueDate">
+      <input type="text" id="extReason" placeholder="延長理由（例：業務都合により継続利用）" style="margin-top:6px;">
+      <button type="button" class="btn-primary" style="background:#e37400;" onclick="submitExtension()">延長を申請する</button>
+    </div>
     <div id="cancel-controls" style="display:none;">
       <button type="button" class="btn-danger" onclick="processRental('cancel')">申請を取り消す（承認待ちのみ）</button>
     </div>
@@ -303,6 +308,7 @@
       list.innerHTML = '<div style="padding:12px;color:#666;">現在申請中・貸出中の機器はありません</div>';
       document.getElementById('return-controls').style.display = 'none';
       document.getElementById('cancel-controls').style.display = 'none';
+      document.getElementById('extend-controls').style.display = 'none';
       return;
     }
     list.innerHTML = appData.myRentals.map(r => `
@@ -318,6 +324,7 @@
         selectedLog = updated;
         document.getElementById('return-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
         document.getElementById('cancel-controls').style.display = (updated.status === '承認待ち') ? 'block' : 'none';
+        document.getElementById('extend-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
       }
     }
   }
@@ -372,6 +379,13 @@
           <td>${userHtml}</td>
         </tr>`;
     }).join('');
+  }
+    async function submitExtension() {
+    const newDue = document.getElementById('extDueDate').value;
+    const reason = document.getElementById('extReason').value.trim();
+    if (!selectedLog || !newDue || !reason) { alert('新しい返却予定日と延長理由を入力してください'); return; }
+    const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ type: 'extend', logId: selectedLog.logId, newDueDate: newDue, reason: reason }) });
+    const data = await res.json(); alert(data.message); if (data.success) { document.getElementById('extReason').value = ''; loadData(); }
   }
 </script>
 </body>
