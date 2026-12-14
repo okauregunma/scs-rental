@@ -39,6 +39,12 @@
     .btn-refresh { background: #5f6368; color: #fff; padding: 8px; font-size: 13px; margin-bottom: 6px; }
     .btn-danger { background: #d93025; color: #fff; }
     #qr-reader-apply, #qr-reader-return { width: 100%; margin-bottom: 10px; border-radius: 8px; overflow: hidden; display: none; }
+    .badge { padding: 3px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    .st-ok { background: #e6f4ea; color: #137333; }
+    .st-wait { background: #fef7e0; color: #b06000; }
+    .st-out { background: #fce8e6; color: #c5221f; }
+    table.status-tbl { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    table.status-tbl th, table.status-tbl td { border-bottom: 1px solid #ddd; padding: 8px 4px; text-align: left; }
   </style>
 </head>
 <body>
@@ -47,6 +53,7 @@
   <div class="tabs">
     <div class="tab active" id="tab-apply" onclick="switchTab('apply')">貸出申請</div>
     <div class="tab" id="tab-return" onclick="switchTab('return')">利用状況・返却</div>
+    <div class="tab" id="tab-all" onclick="switchTab('all')">全機器一覧</div>
   </div>
   <!-- 貸出申請タブ -->
   <div class="section active" id="sec-apply">
@@ -108,11 +115,35 @@
       <button type="button" class="btn-danger" onclick="processRental('cancel')">申請を取り消す（承認待ちのみ）</button>
     </div>
   </div>
+  <!-- 全機器一覧タブ -->
+  <div class="section" id="sec-all">
+    <button type="button" class="btn-refresh" onclick="loadData()">↻ 最新状態に更新（10秒ごとに自動更新中）</button>
+    <div class="filter-bar">
+      <button type="button" class="filter-btn active" id="flt-all" onclick="setFilter('all')">すべて</button>
+      <button type="button" class="filter-btn" id="flt-avail" onclick="setFilter('avail')">貸出可</button>
+      <button type="button" class="filter-btn" id="flt-busy" onclick="setFilter('busy')">貸出中・予約</button>
+    </div>
+    <div class="table-wrap">
+      <table class="asset-table">
+        <thead>
+          <tr>
+            <th>機器情報</th>
+            <th>状態</th>
+            <th>利用者 / 返却予定</th>
+          </tr>
+        </thead>
+        <tbody id="all-asset-tbody">
+          <tr><td colspan="3" style="text-align:center;color:#666;">読み込み中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
 <script>
   const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzreA467_2h2xHqnRlTlU8xdZEkWYhjadnKpV0N9DhBhkaKROUyNH5Bduea8GXA_IeoYQ/exec";
 
-  let appData = { availableAssets: [], myRentals: [] };
+  let appData = { availableAssets: [], myRentals: [], allAssets: [] };
+  let currentFilter = 'all';
   let selectedAssetId = '';
   let selectedLog = null;
   let activeScanner = null;
@@ -126,7 +157,9 @@
 
     loadData();
     setInterval(() => {
-      if (document.getElementById('sec-return').classList.contains('active')) loadData();
+      if (document.getElementById('sec-return').classList.contains('active') || document.getElementById('sec-all').classList.contains('active')) {
+        loadData();
+      }
     }, 10000);
   };
 
@@ -137,6 +170,7 @@
       appData = await res.json();
       renderAssets();
       renderRentals();
+      renderAllAssets();
     } catch (e) {
       console.error(e);
     }
