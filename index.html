@@ -302,7 +302,7 @@
     }
   }
 
-  function renderRentals() {
+    function renderRentals() {
     const list = document.getElementById('rental-list');
     if (appData.myRentals.length === 0) {
       list.innerHTML = '<div style="padding:12px;color:#666;">現在申請中・貸出中の機器はありません</div>';
@@ -312,8 +312,8 @@
       return;
     }
     list.innerHTML = appData.myRentals.map(r => `
-      <div class="asset-item ${selectedLog && r.logId === selectedLog.logId ? 'selected' : ''}" onclick="selectRental('${r.logId}')">
-        <div class="asset-title">${r.assetId} 【${r.status === '承認済' ? '貸出中' : r.status}】</div>
+      <div class="asset-item ${selectedLog && selectedLog.logId === r.logId ? 'selected' : ''}" onclick="selectRental('${r.logId}')">
+        <div class="asset-title">${r.assetId} [${r.status === '承認済' ? '貸出中' : r.status}] ${r.isExtending ? '<span style="color:#e37400;">【延長申請中】</span>' : ''}</div>
         <div class="asset-sub">貸出: ${r.startDate} ～ 返却予定: ${r.dueDate}</div>
       </div>
     `).join('');
@@ -324,7 +324,7 @@
         selectedLog = updated;
         document.getElementById('return-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
         document.getElementById('cancel-controls').style.display = (updated.status === '承認待ち') ? 'block' : 'none';
-        document.getElementById('extend-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
+        document.getElementById('extend-controls').style.display = (updated.status === '承認済' && !updated.isExtending) ? 'block' : 'none';
       }
     }
   }
