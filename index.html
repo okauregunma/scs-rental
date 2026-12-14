@@ -340,6 +340,39 @@
       alert('エラー: ' + err.message);
     }
   }
+    function setFilter(mode) {
+    currentFilter = mode;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('flt-' + mode).classList.add('active');
+    renderAllAssets();
+  }
+
+  function renderAllAssets() {
+    const tbody = document.getElementById('all-asset-tbody');
+    const list = (appData.allAssets || []).filter(item => {
+      if (currentFilter === 'avail') return item.status === '貸出可';
+      if (currentFilter === 'busy') return item.status !== '貸出可';
+      return true;
+    });
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#666;">該当する機器はありません</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(a => {
+      const cls = a.status === '貸出可' ? 'st-ok' : (a.status === '承認待ち' ? 'st-wait' : 'st-out');
+      const userHtml = a.currentUser
+        ? `<strong>${a.currentUser}</strong><br><span style="color:#666;">予定: ${a.dueDate || '-'}</span>`
+        : '<span style="color:#999;">-</span>';
+      return `
+        <tr>
+          <td><strong>${a.assetId}</strong><br><span style="color:#555;">${a.name}</span></td>
+          <td><span class="badge ${cls}">${a.status}</span></td>
+          <td>${userHtml}</td>
+        </tr>`;
+    }).join('');
+  }
 </script>
 </body>
 </html>
