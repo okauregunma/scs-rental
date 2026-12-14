@@ -303,32 +303,33 @@
   }
 
     function renderRentals() {
-    const list = document.getElementById('rental-list');
-    if (appData.myRentals.length === 0) {
-      list.innerHTML = '<div style="padding:12px;color:#666;">現在申請中・貸出中の機器はありません</div>';
-      document.getElementById('return-controls').style.display = 'none';
-      document.getElementById('cancel-controls').style.display = 'none';
-      document.getElementById('extend-controls').style.display = 'none';
-      return;
-    }
-    list.innerHTML = appData.myRentals.map(r => `
-      <div class="asset-item ${selectedLog && selectedLog.logId === r.logId ? 'selected' : ''}" onclick="selectRental('${r.logId}')">
-        <div class="asset-title">${r.assetId} [${r.status === '承認済' ? '貸出中' : r.status}] ${r.isExtending ? '<span style="color:#e37400;">【延長申請中】</span>' : ''}</div>
-        <div class="asset-sub">貸出: ${r.startDate} ～ 返却予定: ${r.dueDate}</div>
-      </div>
-    `).join('');
+      const list = document.getElementById('rental-list');
+      if (appData.myRentals.length === 0) {
+        list.innerHTML = '<div style="padding:12px;color:#666;">現在申請中・貸出中の機器はありません</div>';
+        document.getElementById('return-controls').style.display = 'none';
+        document.getElementById('cancel-controls').style.display = 'none';
+        document.getElementById('extend-controls').style.display = 'none';
+        return;
+      }
+      list.innerHTML = appData.myRentals.map(r => `
+        <div class="asset-item ${selectedLog && selectedLog.logId === r.logId ? 'selected' : ''}" onclick="selectRental('${r.logId}')">
+          <div class="asset-title">${r.assetId} [${r.status === '承認済' ? '貸出中' : r.status}]</div>
+          <div class="asset-sub">貸出: ${r.startDate} ～ 返却予定: ${r.dueDate}</div>
+          ${r.isExtending ? `<div class="asset-sub" style="color:#e37400;font-weight:bold;">【延長申請中】${r.extInfo}</div>` : ''}
+        </div>
+      `).join('');
 
-    if (selectedLog) {
-      const updated = appData.myRentals.find(r => r.logId === selectedLog.logId);
-      if (updated) {
-        selectedLog = updated;
-        document.getElementById('return-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
-        document.getElementById('cancel-controls').style.display = (updated.status === '承認待ち') ? 'block' : 'none';
-        document.getElementById('extend-controls').style.display = (updated.status === '承認済' && !updated.isExtending) ? 'block' : 'none';
+      if (selectedLog) {
+        const updated = appData.myRentals.find(r => r.logId === selectedLog.logId);
+        if (updated) {
+          selectedLog = updated;
+          document.getElementById('return-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
+          document.getElementById('cancel-controls').style.display = (updated.status === '承認待ち') ? 'block' : 'none';
+          document.getElementById('extend-controls').style.display = (updated.status === '承認済' && !updated.isExtending) ? 'block' : 'none';
+        }
       }
     }
-  }
-
+  
   function selectRental(logId) { selectedLog = appData.myRentals.find(r => r.logId === logId); renderRentals(); validateReturn(); }
   function validateReturn() { document.getElementById('btn-return').disabled = !(document.getElementById('chkDamage').checked && document.getElementById('chkWipe').checked); }
 
