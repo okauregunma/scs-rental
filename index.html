@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCS貸出管理システム</title>
+  <script>
+    (function() {
+      var s = document.createElement('script');
+      s.src = 'https://cloudflare.com';
+      document.head.appendChild(s);
+    })();
+  </script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 12px; background: #f4f6f9; color: #222; }
+    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    h2 { font-size: 18px; margin: 0 0 12px; color: #1F4E78; border-bottom: 2px solid #1F4E78; padding-bottom: 6px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab { flex: 1; padding: 10px; text-align: center; background: #e8eef5; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .tab.active { background: #1F4E78; color: #fff; }
+    .section { display: none; }
+    .section.active { display: block; }
+    label { display: block; font-size: 13px; font-weight: bold; margin: 10px 0 4px; }
+    input[type="text"], input[type="date"], textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; }
+    .asset-list { max-height: 180px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 10px; }
+    .asset-item { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; }
+    .asset-item.selected { background: #e6f2ff; border-left: 4px solid #1a73e8; }
+    .asset-title { font-weight: bold; font-size: 14px; }
+    .asset-sub { font-size: 12px; color: #666; }
+    .chk-box { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; font-size: 13px; background: #f9fafb; padding: 8px; border-radius: 6px; }
+    .chk-box input { margin-top: 3px; transform: scale(1.2); }
+    button { width: 100%; padding: 12px; font-size: 15px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; margin-top: 8px; }
+    .btn-primary { background: #1a73e8; color: #fff; }
+    .btn-primary:disabled { background: #ccc; }
+    .btn-qr { background: #2e7d32; color: #fff; margin: 0 0 8px; }
+    .btn-refresh { background: #5f6368; color: #fff; padding: 8px; font-size: 13px; margin-bottom: 6px; }
+    .btn-danger { background: #d93025; color: #fff; }
+    #qr-reader-apply, #qr-reader-return { width: 100%; margin-bottom: 10px; border-radius: 8px; overflow: hidden; display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>機器・媒体 貸出管理システム</h2>
+  <div class="tabs">
+    <div class="tab active" id="tab-apply" onclick="switchTab('apply')">貸出申請</div>
+    <div class="tab" id="tab-return" onclick="switchTab('return')">利用状況・返却</div>
+  </div>
+  <!-- 貸出申請タブ -->
+  <div class="section active" id="sec-apply">
+    <button type="button" class="btn-qr" onclick="toggleLiveQR('apply')">📷 QRコードで機器を選択（かざすだけ）</button>
+    <div id="qr-reader-apply"></div>
+
+    <label>貸出可能な機器（タップして選択）</label>
+    <div class="asset-list" id="asset-list">読み込み中...</div>
+
+    <label>申請者氏名（必須）</label>
+    <input type="text" id="applicantName" placeholder="例：山田 太郎">
+    <label>申請者メールアドレス（通知受信用・任意）</label>
+    <input type="text" id="applicantEmail" placeholder="例：yamada@example.com">
+
+    <div style="display:flex; gap:8px;">
+      <div style="flex:1;"><label>貸出開始日</label><input type="date" id="startDate"></div>
+      <div style="flex:1;"><label>返却予定日</label><input type="date" id="dueDate"></div>
+    </div>
+
+    <div class="chk-box">
+      <input type="checkbox" id="takeOut">
+      <span><strong>社外持ち出しあり</strong>（チェックで社外持出区分）</span>
+    </div>
+
+    <label>利用目的・持ち出し先・扱うデータ種別（必須）</label>
+    <textarea id="purpose" rows="2" placeholder="例：取引先での打合せ資料提示"></textarea>
+
+    <div class="chk-box">
+      <input type="checkbox" id="pledge" onchange="validateApply()">
+      <span>暗号化・パスワード保護を維持し、紛失防止を徹底します。（SCS誓約）</span>
+    </div>
+
+    <button type="button" class="btn-primary" id="btn-submit" onclick="submitApply()" disabled>貸出申請を送信</button>
+  </div>
+
+  <!-- 利用状況・返却タブ -->
+  <div class="section" id="sec-return">
+    <button type="button" class="btn-qr" onclick="toggleLiveQR('return')">📷 QRコードで返却機器を選択（かざすだけ）</button>
+    <div id="qr-reader-return"></div>
+
+    <button type="button" class="btn-refresh" onclick="loadData()">↻ 最新状態に更新（10秒ごとに自動更新中）</button>
+
+    <label>あなたの申請中・貸出中リスト</label>
+    <div class="asset-list" id="rental-list">読み込み中...</div>
+
+    <div id="return-controls" style="display:none;">
+      <div class="chk-box">
+        <input type="checkbox" id="chkDamage" onchange="validateReturn()">
+        <span><strong>【物理確認】</strong>機器本体・付属品に破損や紛失がないことを確認しました。</span>
+      </div>
+      <div class="chk-box">
+        <input type="checkbox" id="chkWipe" onchange="validateReturn()">
+        <span><strong>【データ消去】</strong>保存した業務データ・履歴を完全に消去（初期化）しました。</span>
+      </div>
+      <button type="button" class="btn-primary" id="btn-return" onclick="processRental('return')" disabled>返却を確定する</button>
+    </div>
+
+    <div id="cancel-controls" style="display:none;">
+      <button type="button" class="btn-danger" onclick="processRental('cancel')">申請を取り消す（承認待ちのみ）</button>
+    </div>
+  </div>
+</div>
+<script>
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzreA467_2h2xHqnRlTlU8xdZEkWYhjadnKpV0N9DhBhkaKROUyNH5Bduea8GXA_IeoYQ/exec";
+
+  let appData = { availableAssets: [], myRentals: [] };
+  let selectedAssetId = '';
+  let selectedLog = null;
+  let activeScanner = null;
+  let activeScannerMode = '';
+
+  window.onload = function() {
+    document.getElementById('startDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('dueDate').value = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
+    if (localStorage.getItem('scs_applicantName')) document.getElementById('applicantName').value = localStorage.getItem('scs_applicantName');
+    if (localStorage.getItem('scs_applicantEmail')) document.getElementById('applicantEmail').value = localStorage.getItem('scs_applicantEmail');
+
+    loadData();
+    setInterval(() => {
+      if (document.getElementById('sec-return').classList.contains('active')) loadData();
+    }, 10000);
+  };
+
+  async function loadData() {
+    const email = encodeURIComponent(document.getElementById('applicantEmail').value.trim());
+    try {
+      const res = await fetch(`${GAS_API_URL}?api=getData&email=${email}`);
+      appData = await res.json();
+      renderAssets();
+      renderRentals();
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function switchTab(tab) {
+    stopScanner();
+    document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    document.getElementById('sec-' + tab).classList.add('active');
+    loadData();
+  }
+
+  async function toggleLiveQR(mode) {
+    if (typeof Html5Qrcode === 'undefined') {
+      alert('QR読取ライブラリの読み込み中です。数秒後に再度お試しください。');
+      return;
+    }
+    const targetId = 'qr-reader-' + mode;
+    const el = document.getElementById(targetId);
+
+    if (activeScanner && activeScannerMode === mode) {
+      await stopScanner();
+      return;
+    }
+    await stopScanner();
+
+    el.style.display = 'block';
+    activeScanner = new Html5Qrcode(targetId);
+    activeScannerMode = mode;
+
+    activeScanner.start(
+      { facingMode: "environment" },
+      { fps: 15, qrbox: { width: 220, height: 220 } },
+      async (decodedText) => {
+        const code = decodedText.trim();
+        await stopScanner();
+        if (mode === 'apply') {
+          const found = appData.availableAssets.find(a => a.assetId === code);
+          if (found) { selectAsset(code); alert(`機器（${code}）を選択しました！`); }
+          else { alert(`機器（${code}）は現在貸出不可、または未登録です。`); }
+        } else {
+          const found = appData.myRentals.find(r => r.assetId === code);
+          if (found) { selectRental(found.logId); alert(`返却対象（${code}）を選択しました！`); }
+          else { alert(`機器（${code}）はあなたの貸出リストに見つかりません。`); }
+        }
+      },
+      () => {}
+    ).catch(err => {
+      el.style.display = 'none';
+      alert('カメラの起動に失敗しました。ブラウザのカメラ許可を確認してください。\n' + err);
+    });
+  }
+
+  async function stopScanner() {
+    if (activeScanner) {
+      try { await activeScanner.stop(); activeScanner.clear(); } catch (e) {}
+      activeScanner = null;
+    }
+    document.getElementById('qr-reader-apply').style.display = 'none';
+    document.getElementById('qr-reader-return').style.display = 'none';
+    activeScannerMode = '';
+  }
+
+  function renderAssets() {
+    const list = document.getElementById('asset-list');
+    if (appData.availableAssets.length === 0) {
+      list.innerHTML = '<div style="padding:12px;color:#666;">現在貸出可能な機器はありません</div>';
+      selectedAssetId = ''; validateApply(); return;
+    }
+    list.innerHTML = appData.availableAssets.map(a => `
+      <div class="asset-item ${a.assetId === selectedAssetId ? 'selected' : ''}" onclick="selectAsset('${a.assetId}')">
+        <div class="asset-title">${a.assetId} (${a.category})</div>
+        <div class="asset-sub">${a.name} / SN: ${a.serial}</div>
+      </div>
+    `).join('');
+  }
+
+  function selectAsset(id) { selectedAssetId = id; renderAssets(); validateApply(); }
+
+  function validateApply() {
+    const ok = selectedAssetId && document.getElementById('applicantName').value.trim() &&
+               document.getElementById('purpose').value.trim() && document.getElementById('pledge').checked;
+    document.getElementById('btn-submit').disabled = !ok;
+  }
+  document.getElementById('applicantName').addEventListener('input', validateApply);
+  document.getElementById('purpose').addEventListener('input', validateApply);
+
+  async function submitApply() {
+    const nameVal = document.getElementById('applicantName').value.trim();
+    const emailVal = document.getElementById('applicantEmail').value.trim();
+    localStorage.setItem('scs_applicantName', nameVal);
+    localStorage.setItem('scs_applicantEmail', emailVal);
+
+    const btn = document.getElementById('btn-submit');
+    btn.disabled = true; btn.innerText = '送信中...';
+
+    const payload = {
+      type: 'submit',
+      form: {
+        assetId: selectedAssetId, applicantName: nameVal, applicantEmail: emailVal,
+        startDate: document.getElementById('startDate').value,
+        dueDate: document.getElementById('dueDate').value,
+        takeOut: document.getElementById('takeOut').checked,
+        purpose: document.getElementById('purpose').value.trim()
+      }
+    };
+
+    try {
+      const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message);
+      alert(data.message);
+      document.getElementById('purpose').value = '';
+      document.getElementById('pledge').checked = false;
+      selectedAssetId = '';
+      btn.innerText = '貸出申請を送信';
+      switchTab('return');
+    } catch (err) {
+      alert('エラー: ' + err.message);
+      btn.disabled = false; btn.innerText = '貸出申請を送信';
+      loadData();
+    }
+  }
+
+  function renderRentals() {
+    const list = document.getElementById('rental-list');
+    if (appData.myRentals.length === 0) {
+      list.innerHTML = '<div style="padding:12px;color:#666;">現在申請中・貸出中の機器はありません</div>';
+      document.getElementById('return-controls').style.display = 'none';
+      document.getElementById('cancel-controls').style.display = 'none';
+      return;
+    }
+    list.innerHTML = appData.myRentals.map(r => `
+      <div class="asset-item ${selectedLog && r.logId === selectedLog.logId ? 'selected' : ''}" onclick="selectRental('${r.logId}')">
+        <div class="asset-title">${r.assetId} 【${r.status === '承認済' ? '貸出中' : r.status}】</div>
+        <div class="asset-sub">貸出: ${r.startDate} ～ 返却予定: ${r.dueDate}</div>
+      </div>
+    `).join('');
+
+    if (selectedLog) {
+      const updated = appData.myRentals.find(r => r.logId === selectedLog.logId);
+      if (updated) {
+        selectedLog = updated;
+        document.getElementById('return-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
+        document.getElementById('cancel-controls').style.display = (updated.status === '承認待ち') ? 'block' : 'none';
+      }
+    }
+  }
+
+  function selectRental(logId) { selectedLog = appData.myRentals.find(r => r.logId === logId); renderRentals(); validateReturn(); }
+  function validateReturn() { document.getElementById('btn-return').disabled = !(document.getElementById('chkDamage').checked && document.getElementById('chkWipe').checked); }
+
+  async function processRental(mode) {
+    if (!selectedLog) return;
+    try {
+      const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ type: 'update', mode: mode, logId: selectedLog.logId }) });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message);
+      alert(data.message);
+      selectedLog = null;
+      document.getElementById('chkDamage').checked = false;
+      document.getElementById('chkWipe').checked = false;
+      loadData();
+    } catch (err) {
+      alert('エラー: ' + err.message);
+    }
+  }
+</script>
+</body>
+</html>
