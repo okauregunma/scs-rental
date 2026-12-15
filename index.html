@@ -146,6 +146,7 @@
   </div>
   <!-- 月次棚卸しタブ -->
   <div class="section" id="sec-inv">
+    <div id="inv-last-info" style="background:#e8eef5;padding:8px 10px;border-radius:6px;font-size:12px;color:#1F4E78;font-weight:bold;margin-bottom:10px;">前回棚卸実施日：読み込み中...</div>
     <button type="button" class="btn-qr" onclick="toggleLiveQR('inv')">📷 QR連続スキャンで現物確認</button>
     <div id="qr-reader-inv" style="width:100%;margin-bottom:10px;border-radius:8px;overflow:hidden;display:none;"></div>
     <label>棚卸し実施者名（必須）</label>
@@ -408,6 +409,8 @@
   }
     let invStatusMap = {};
   function renderInventory() {
+    const lastTxt = appData.lastInvDate ? `${appData.lastInvDate}（実施者: ${appData.lastInvUser || '-'}）` : '未実施（記録なし）';
+    document.getElementById('inv-last-info').textContent = `前回棚卸実施日：${lastTxt}`;
     const list = appData.allAssets || [];
     let ok = 0, ng = 0;
     list.forEach(a => { if (invStatusMap[a.assetId] === 'ok') ok++; else if (invStatusMap[a.assetId] === 'ng') ng++; });
