@@ -54,6 +54,7 @@
     <div class="tab active" id="tab-apply" onclick="switchTab('apply')">貸出申請</div>
     <div class="tab" id="tab-return" onclick="switchTab('return')">利用状況・返却</div>
     <div class="tab" id="tab-all" onclick="switchTab('all')">全機器一覧</div>
+    <div class="tab" id="tab-inv" onclick="switchTab('inv')">月次棚卸し</div>
   </div>
   <!-- 貸出申請タブ -->
   <div class="section active" id="sec-apply">
@@ -143,6 +144,16 @@
       </table>
     </div>
   </div>
+  <!-- 月次棚卸しタブ -->
+  <div class="section" id="sec-inv">
+    <button type="button" class="btn-qr" onclick="toggleLiveQR('inv')">📷 QR連続スキャンで現物確認</button>
+    <div id="qr-reader-inv" style="width:100%;margin-bottom:10px;border-radius:8px;overflow:hidden;display:none;"></div>
+    <label>棚卸し実施者名（必須）</label>
+    <input type="text" id="invInspector" placeholder="例：上村 賢吾">
+    <div id="inv-summary" style="margin:10px 0;font-size:13px;font-weight:bold;color:#1F4E78;"></div>
+    <div id="inv-list" class="asset-list" style="max-height:260px;"></div>
+    <button type="button" class="btn-primary" onclick="submitInventory()">棚卸し結果を記録して報告</button>
+  </div>
 </div>
 <script>
   const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzreA467_2h2xHqnRlTlU8xdZEkWYhjadnKpV0N9DhBhkaKROUyNH5Bduea8GXA_IeoYQ/exec";
@@ -153,6 +164,7 @@
   let selectedLog = null;
   let activeScanner = null;
   let activeScannerMode = '';
+  let invState = {};
 
   window.onload = function() {
     document.getElementById('startDate').value = new Date().toISOString().split('T')[0];
@@ -176,6 +188,7 @@
       renderAssets();
       renderRentals();
       renderAllAssets();
+      renderInventory();
     } catch (e) {
       console.error(e);
     }
@@ -213,6 +226,11 @@
       { fps: 15, qrbox: { width: 220, height: 220 } },
       async (decodedText) => {
         const code = decodedText.trim();
+        if (activeScannerMode === 'inv') {
+          invStatusMap[code] = 'ok';
+          renderInventory();
+          return;
+        }
         await stopScanner();
         if (mode === 'apply') {
           const found = appData.availableAssets.find(a => a.assetId === code);
@@ -387,6 +405,36 @@
     if (!selectedLog || !newDue || !reason) { alert('新しい返却予定日と延長理由を入力してください'); return; }
     const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ type: 'extend', logId: selectedLog.logId, newDueDate: newDue, reason: reason }) });
     const data = await res.json(); alert(data.message); if (data.success) { document.getElementById('extReason').value = ''; loadData(); }
+  }
+    let invStatusMap = {};
+  function renderInventory() {
+    const list = appData.allAssets || [];
+    let ok = 0, ng = 0;
+    list.forEach(a => { if (invStatusMap[a.assetId] === 'ok') ok++; else if (invStatusMap[a.assetId] === 'ng') ng++; });
+    document.getElementById('inv-summary').textContent = `全${list.length}件 ／ 確認済: ${ok}件 ／ 未確認: ${list.length - ok - ng}件 ／ 異常: ${ng}件`;
+    document.getElementById('inv-list').innerHTML = list.map(a => {
+      const st = invStatusMap[a.assetId] || '';
+      const badge = st === 'ok' ? '<span class="badge st-ok">✔ 正常確認済</span>' : (st === 'ng' ? '<span class="badge st-out">⚠ 異常あり</span>' : '<span class="badge" style="background:#eee;color:#666;">未確認（タップで切替）</span>');
+      return `<div class="asset-item" onclick="toggleInvStatus('${a.assetId}')"><div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>${a.assetId}</strong> ${a.name}<div class="asset-sub">台帳状態: ${a.status} ${a.currentUser ? '(' + a.currentUser + ')' : ''}</div></div>${badge}</div></div>`;
+    }).join('');
+  }
+  function toggleInvStatus(id) {
+    const cur = invStatusMap[id] || '';
+    invStatusMap[id] = cur === '' ? 'ok' : (cur === 'ok' ? 'ng' : '');
+    renderInventory();
+  }
+  async function submitInventory() {
+    const inspectorName = document.getElementById('invInspector').value.trim();
+    if (!inspectorName) return alert('棚卸し実施者名を入力してください');
+    const list = appData.allAssets || [];
+    let checkedCount = 0, abnormalCount = 0;
+    const lines = list.map(a => {
+      const st = invStatusMap[a.assetId] || '';
+      if (st === 'ok') checkedCount++; else if (st === 'ng') abnormalCount++;
+      return `${a.assetId}(${a.name}): ${st === 'ok' ? '正常' : (st === 'ng' ? '異常あり' : '未確認')} [台帳:${a.status}${a.currentUser ? '/' + a.currentUser : ''}]`;
+    });
+    const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ type: 'inventory', report: { inspectorName, totalCount: list.length, checkedCount, abnormalCount, details: lines.join('\n') } }) });
+    const data = await res.json(); alert(data.message);
   }
 </script>
 </body>
