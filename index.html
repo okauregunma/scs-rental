@@ -201,6 +201,9 @@
       renderRentals();
       renderAllAssets();
       renderInventory();
+      if (appData.incidentTypes && appData.incidentTypes.length > 0) {
+       document.getElementById('incType').innerHTML = appData.incidentTypes.map(t => `<option value="${t}">${t}</option>`).join('');
+      }      
     } catch (e) {
       console.error(e);
     }
