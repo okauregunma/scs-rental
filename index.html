@@ -116,7 +116,18 @@
       <input type="date" id="extDueDate">
       <input type="text" id="extReason" placeholder="延長理由（例：業務都合により継続利用）" style="margin-top:6px;">
       <button type="button" class="btn-primary" style="background:#e37400;" onclick="submitExtension()">延長を申請する</button>
+      <div id="incident-controls" style="display:none; margin-top:14px; border:1px solid #f5c6cb; background:#fff5f5; padding:10px; border-radius:6px;">
+      <label style="color:#c5221f; margin-top:0;">⚠ 紛失・盗難・破損時の緊急報告</label>
+      <select id="incType" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:14px; margin-bottom:6px;">
+        <option value="紛失・置き忘れ">紛失・置き忘れ</option>
+        <option value="盗難">盗難</option>
+        <option value="破損・故障">破損・故障</option>
+        <option value="情報漏えい疑い">情報漏えいの疑い</option>
+      </select>
+      <textarea id="incDetail" rows="2" placeholder="発生日時・場所・状況の詳細（必須）" style="font-size:13px;"></textarea>
+      <button type="button" class="btn-danger" onclick="submitIncident(this)">🚨 管理責任者へ緊急通報する</button>
     </div>
+    </div>    
     <div id="cancel-controls" style="display:none;">
       <button type="button" class="btn-danger" onclick="processRental('cancel')">申請を取り消す（承認待ちのみ）</button>
     </div>
@@ -328,6 +339,7 @@
         document.getElementById('return-controls').style.display = 'none';
         document.getElementById('cancel-controls').style.display = 'none';
         document.getElementById('extend-controls').style.display = 'none';
+        document.getElementById('incident-controls').style.display = 'none';
         return;
       }
       list.innerHTML = appData.myRentals.map(r => `
@@ -345,6 +357,7 @@
           document.getElementById('return-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
           document.getElementById('cancel-controls').style.display = (updated.status === '承認待ち') ? 'block' : 'none';
           document.getElementById('extend-controls').style.display = (updated.status === '承認済' && !updated.isExtending) ? 'block' : 'none';
+          document.getElementById('incident-controls').style.display = (updated.status === '承認済') ? 'block' : 'none';
         }
       }
     }
@@ -449,6 +462,26 @@
       alert('送信エラーが発生しました: ' + e.message);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '棚卸し結果を記録して報告'; }
+    }
+  }
+    async function submitIncident(btn) {
+    const incidentType = document.getElementById('incType').value;
+    const detail = document.getElementById('incDetail').value.trim();
+    if (!selectedLog || !detail) return alert('発生状況の詳細を入力してください');
+    if (!confirm(`【緊急確認】\n機器（${selectedLog.assetId}）について「${incidentType}」として管理責任者へ緊急通報しますか？\n※実行すると該当機器は即座に「紛失・調査中」としてロックされます。`)) return;
+    if (btn) { btn.disabled = true; btn.textContent = '緊急通報中...'; }
+    try {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'incident', logId: selectedLog.logId, incidentType, detail })
+      });
+      const data = await res.json();
+      alert(data.message);
+      if (data.success) { document.getElementById('incDetail').value = ''; loadData(); }
+    } catch (e) {
+      alert('通信エラー: ' + e.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🚨 管理責任者へ緊急通報する'; }
     }
   }
 </script>
