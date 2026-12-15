@@ -237,7 +237,7 @@
           const found = appData.availableAssets.find(a => a.assetId === code);
           if (found) { selectAsset(code); alert(`機器（${code}）を選択しました！`); }
           else { alert(`機器（${code}）は現在貸出不可、または未登録です。`); }
-        } else {
+        } else if (mode === 'return') {
           const found = appData.myRentals.find(r => r.assetId === code);
           if (found) { selectRental(found.logId); alert(`返却対象（${code}）を選択しました！`); }
           else { alert(`機器（${code}）はあなたの貸出リストに見つかりません。`); }
@@ -256,7 +256,7 @@
       activeScanner = null;
     }
     document.getElementById('qr-reader-apply').style.display = 'none';
-    document.getElementById('qr-reader-return').style.display = 'none';
+    document.getElementById('qr-reader-inv').style.display = 'none';
     activeScannerMode = '';
   }
 
