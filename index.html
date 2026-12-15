@@ -153,7 +153,7 @@
     <input type="text" id="invInspector" placeholder="例：上村 賢吾">
     <div id="inv-summary" style="margin:10px 0;font-size:13px;font-weight:bold;color:#1F4E78;"></div>
     <div id="inv-list" class="asset-list" style="max-height:260px;"></div>
-    <button type="button" class="btn-primary" onclick="submitInventory()">棚卸し結果を記録して報告</button>
+    <button type="button" class="btn-primary" onclick="submitInventory(this)">棚卸し結果を記録して報告</button>
   </div>
 </div>
 <script>
@@ -426,18 +426,30 @@
     invStatusMap[id] = cur === '' ? 'ok' : (cur === 'ok' ? 'ng' : '');
     renderInventory();
   }
-  async function submitInventory() {
+    async function submitInventory(btn) {
     const inspectorName = document.getElementById('invInspector').value.trim();
     if (!inspectorName) return alert('棚卸し実施者名を入力してください');
-    const list = appData.allAssets || [];
-    let checkedCount = 0, abnormalCount = 0;
-    const lines = list.map(a => {
-      const st = invStatusMap[a.assetId] || '';
-      if (st === 'ok') checkedCount++; else if (st === 'ng') abnormalCount++;
-      return `${a.assetId}(${a.name}): ${st === 'ok' ? '正常' : (st === 'ng' ? '異常あり' : '未確認')} [台帳:${a.status}${a.currentUser ? '/' + a.currentUser : ''}]`;
-    });
-    const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ type: 'inventory', report: { inspectorName, totalCount: list.length, checkedCount, abnormalCount, details: lines.join('\n') } }) });
-    const data = await res.json(); alert(data.message);
+    if (btn) { btn.disabled = true; btn.textContent = '送信中...'; }
+    try {
+      const list = appData.allAssets || [];
+      let checkedCount = 0, abnormalCount = 0;
+      const lines = list.map(a => {
+        const st = invStatusMap[a.assetId] || '';
+        if (st === 'ok') checkedCount++; else if (st === 'ng') abnormalCount++;
+        return `${a.assetId}(${a.name}): ${st === 'ok' ? '正常' : (st === 'ng' ? '異常あり' : '未確認')} [台帳:${a.status}${a.currentUser ? '/' + a.currentUser : ''}]`;
+      });
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'inventory', report: { inspectorName, totalCount: list.length, checkedCount, abnormalCount, details: lines.join('\n') } })
+      });
+      const data = await res.json();
+      alert(data.message);
+      if (data.success) loadData();
+    } catch (e) {
+      alert('送信エラーが発生しました: ' + e.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '棚卸し結果を記録して報告'; }
+    }
   }
 </script>
 </body>
